@@ -1,22 +1,24 @@
 ---
 name: manage-qr-codes
-description: List, create, design, organize, track, archive, and delete QR Tiger QR codes for the signed-in account. Use when the user wants to manage QR campaigns, folders, designs, or scan analytics.
+description: List, create, design, organize, track, archive, and delete QR Tiger QR codes for the signed-in account. Use when the user wants to manage QR campaigns, folders, designs, Smart URL (murl) rules, or scan analytics.
 ---
 
 # Manage QR codes
 
 Work only on the signed-in QR Tiger account. Use `get_dashboard` or `verify_connection` for the account-wide QR total (`totalQrs`). `list_campaigns` `query.total` is a filtered count and excludes bulk.
 
-Before any edit, design change, archive, restore, folder change, member change, ownership change, scan reset, or delete, ask the user to confirm, then call the tool with `confirmed=true`.
+Before any edit, design change, archive, restore, folder change, member change, ownership change, Smart URL rule change, scan reset, or delete, ask the user to confirm, then call the tool with `confirmed=true`.
 
 Pass a small `limit` on list calls, including `list_campaigns` and `list_folders`, so the result stays under Claude's size limit. If a result is still too large, narrow it with `page`, `limit`, or a single `qrId`.
+
+URL destination changes: always call `update_dynamic_url` (`qrId`, `destinationUrl`, `confirmed=true`). Never `edit_campaign` with `payload.qrUrl` for a URL QR.
 
 Do not call `list_campaigns_api`, `edit_campaign_api`, or `delete_campaign_api`. Use the tools below.
 
 ## Find and inspect
 
 - `list_campaigns` lists campaigns. Pass a small `limit`. Other filters: `page`, `search`, `category`, `sort` (1 created, 2 name, 3 scans, 4 updated), `subUserId`. Set `archive=true` to list archived QR codes.
-- `get_qr_image` returns the image and details for a `qrId`.
+- `get_qr_image` returns the image and details for a `qrId`. For Smart URL (`qrType=murl`), inspect `murlData` here before changing a rule with `update_murl_rule`.
 - `download_qr` downloads one QR. Optional `format` is png, svg, pdf, or eps. Optional `resolution` defaults to 256. Pass `type=gs1` for a GS1 image.
 - `download_qr_list_csv` exports the campaign list. Optional `archive` and `category`.
 - `get_qr_action_history` returns edit history for a `qrId`.
@@ -24,31 +26,89 @@ Do not call `list_campaigns_api`, `edit_campaign_api`, or `delete_campaign_api`.
 
 ## Create
 
-Pass the API body in `payload` for dynamic creates. Static creates need `text`.
+Prefer type-specific create tools. Static creates need `text`.
 
-Dynamic categories, one tool each:
-
-- `create_dynamic_qr` for a URL
-- `create_vcard_qr`, `create_file_qr`, `create_social_media_qr`, `create_menu_qr`, `create_html_qr`
+- `create_dynamic_qr` — pass `url` (http/https). Optional `payload` for design fields. Prefer this over `create_campaign` for simple URL QRs.
+- `create_vcard_qr` — pass structured fields (`name` or `firstName`+`lastName`, plus optional `email`, `company`, `phone`, `address`, `smedia`, etc.). Do **not** JSON-stringify — the server builds `qrUrl`. Optional `payload` merges design fields. Prefer this over `create_campaign` for vCards.
+- `create_file_qr`, `create_social_media_qr`, `create_menu_qr`, `create_html_qr` — pass API body in `payload`
 - `create_google_form_qr`, `create_app_stores_qr`, `create_mp3_qr`
 - `create_facebook_qr`, `create_youtube_qr`, `create_instagram_qr`, `create_pinterest_qr`
-- `create_campaign` for any other dynamic campaign, including multi-URL location (`qrType=murl`, `qrCategory=location`)
+- `create_campaign` for any other dynamic campaign, including Smart URL / multi-URL (`qrType=murl`) with `qrCategory` of `location`, `scan`, `language`, `timezone`, or `geo`
 
 Static-only types. Do not create these with `create_campaign`:
 
 - `create_event_qr` with iCalendar or VEVENT text
 - `create_sms_qr` with `smsto:` text
-- `create_location_qr` with `geo:` text
+- `create_location_qr` with `geo:` text (static geo pin only — not dynamic multi-URL location)
 - `create_wifi_qr` with `WIFI:S:...` text
 - `create_email_qr` with a `mailto:` link
 - `create_text_qr` with plain text
 - `create_static_qr` when the category is not one of the tools above. Optional `qrFormat` is png, svg, or pdf.
 
+Smart URL category picker (do not confuse these):
+
+- `qrCategory=location` — country/region routing only (country codes like `US`, `SG`). Not for GPS.
+- `qrCategory=geo` — Geo-Fencing / Geo Smart URL when the user gives latitude, longitude, radius, GPS, or says “Geo”.
+- Never use `qrCategory=location` for lat/lng/radius. Never use static `create_location_qr` for Geo Smart URL.
+
+For dynamic multi-URL **country** routing, use `create_campaign` with `qrType=murl` and `qrCategory=location` — not `create_location_qr`.
+
+Geo-Fencing / Geo Smart URL (`create_campaign` with `qrType=murl`, `qrCategory=geo` **only**):
+
+- `qrUrl` is the default/fallback destination
+- `murlData` must include exactly one `{ "default": true, "URL": "..." }` (usually the same as `qrUrl`)
+- Each fence rule needs `location: { type: "Point", coordinates: [longitude, latitude] }` (GeoJSON order: lng first), `radius` (>0; use the km number the user gives, e.g. 10 km → `radius: 10`), and `URL`
+- Example payload:
+
+```json
+{
+  "qrType": "murl",
+  "qrCategory": "geo",
+  "qrUrl": "https://www.google.com",
+  "murlData": [
+    { "default": true, "URL": "https://www.google.com" },
+    {
+      "location": {
+        "type": "Point",
+        "coordinates": [106.78657, 10.88817]
+      },
+      "radius": 10,
+      "URL": "https://www.instagram.com"
+    }
+  ]
+}
+```
+
 `clone_campaign` copies an existing campaign by `qrId`.
 
 ## Edit and design
 
-- `edit_campaign` updates a campaign. Requires `qrId` and `payload`.
+Use type-specific update tools first (ask user, then `confirmed=true`):
+
+- `update_dynamic_url` — **required** to change a simple URL QR destination (`qrId`, `destinationUrl`). Never use `edit_campaign` / `payload.qrUrl` for this.
+- `update_vcard` — **required** for structured vCard contact updates; server builds `qrUrl` (do **not** stringify). Never use `edit_campaign` for normal vCard field updates.
+- `update_murl_rule` — Smart URL (`murl`) **rules only**. Confirm first, then `confirmed=true`. Use it to:
+  1. Change one rule destination `URL`
+  2. Rename a location rule country (`matchCountry`=old, `country`=new, `URL`=current or new)
+  - Works for `location`, `scan`, `language`, `timezone`, and `geo`
+  - Keys: `country` or `matchCountry`+`country` (location), `scan`, `lang`, `timezone` (+ optional `startTime`/`endTime`), `lat`/`lng`/`radius` (geo)
+  - Example URL change: `country=US`, `URL=https://...`
+  - Example country rename: `matchCountry=SG`, `country=LK`, `URL=http://www.facebook.com`
+  - Do **not** use it for campaign rename, design, expiry, archive, adding/deleting rules, or changing scan/lang/timezone keys themselves — those use `edit_campaign` or other tools
+  - Call `get_qr_image` first when you need to inspect existing `murlData`
+
+Use `edit_campaign` only for advanced/raw payloads (`qrId` + `payload`):
+
+- Confirm first, then `confirmed=true`
+- Campaign-level fields: name, expiry, lock, description, design
+- Do **not** use it to change a simple URL QR destination — use `update_dynamic_url`
+- Do **not** use it for normal vCard field updates — use `update_vcard`
+- Do **not** use it to change one Smart URL rule destination URL or rename a location rule country — use `update_murl_rule`
+- Smart URL advanced edits (add/remove rules, change scan/lang/timezone keys): include `qrType=murl`, `qrCategory`, and `murlData` with rule ids from `get_qr_image` — do not invent backend-only fields
+- vCard via this tool only when advanced: `payload.qrUrl` must be a **JSON string**
+
+Also:
+
 - `design_qr` previews a design and can save `qrConfig`. Pass the design body in `payload`.
 - `update_qr_design` changes the saved design of an existing `qrId`.
 - `update_campaign_members` changes who is assigned to a `qrId`.
