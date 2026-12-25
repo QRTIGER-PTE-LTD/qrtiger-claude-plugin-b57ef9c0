@@ -28,9 +28,9 @@ Do not call `list_campaigns_api`, `edit_campaign_api`, or `delete_campaign_api`.
 
 Prefer type-specific create tools. Static creates need `text`.
 
-- `create_dynamic_qr` — pass `url` (http/https). Optional `payload` for design fields. Prefer this over `create_campaign` for simple URL QRs.
-- `create_vcard_qr` — pass structured fields (`name` or `firstName`+`lastName`, plus optional `email`, `company`, `phone`, `address`, `smedia`, etc.). Do **not** JSON-stringify — the server builds `qrUrl`. Optional `payload` merges design fields. Prefer this over `create_campaign` for vCards.
-- `create_file_qr`, `create_social_media_qr`, `create_menu_qr`, `create_html_qr` — pass API body in `payload`
+- `create_dynamic_qr` - pass `url` (http/https). Optional `payload` for design fields. Prefer this over `create_campaign` for simple URL QRs.
+- `create_vcard_qr` - pass structured fields (`name` or `firstName`+`lastName`, plus optional `email`, `company`, `phone`, `address`, `smedia`, etc.). Do **not** JSON-stringify. The server builds `qrUrl`. Optional `payload` merges design fields. Prefer this over `create_campaign` for vCards.
+- `create_file_qr`, `create_social_media_qr`, `create_menu_qr`, `create_html_qr` - pass API body in `payload`
 - `create_google_form_qr`, `create_app_stores_qr`, `create_mp3_qr`
 - `create_facebook_qr`, `create_youtube_qr`, `create_instagram_qr`, `create_pinterest_qr`
 - `create_campaign` for any other dynamic campaign, including Smart URL / multi-URL (`qrType=murl`) with `qrCategory` of `location`, `scan`, `language`, `timezone`, or `geo`
@@ -39,25 +39,25 @@ Static-only types. Do not create these with `create_campaign`:
 
 - `create_event_qr` with iCalendar or VEVENT text
 - `create_sms_qr` with `smsto:` text
-- `create_location_qr` with `geo:` text (static geo pin only — not dynamic multi-URL location)
+- `create_location_qr` with `geo:` text (static geo pin only, not dynamic multi-URL location)
 - `create_wifi_qr` with `WIFI:S:...` text
 - `create_email_qr` with a `mailto:` link
 - `create_text_qr` with plain text
 - `create_static_qr` when the category is not one of the tools above. Optional `qrFormat` is png, svg, or pdf.
 
-Smart URL category picker (do not confuse these):
+Smart URL category picker:
 
-- `qrCategory=location` — country/region routing only (country codes like `US`, `SG`). Not for GPS.
-- `qrCategory=geo` — Geo-Fencing / Geo Smart URL when the user gives latitude, longitude, radius, GPS, or says “Geo”.
+- `qrCategory=location` - country/region routing only (country codes like `US`, `SG`). Not for GPS.
+- `qrCategory=geo` - Geo-Fencing / Geo Smart URL when the user gives latitude, longitude, radius, GPS, or says "Geo".
 - Never use `qrCategory=location` for lat/lng/radius. Never use static `create_location_qr` for Geo Smart URL.
 
-For dynamic multi-URL **country** routing, use `create_campaign` with `qrType=murl` and `qrCategory=location` — not `create_location_qr`.
+For dynamic multi-URL **country** routing, use `create_campaign` with `qrType=murl` and `qrCategory=location`, not `create_location_qr`.
 
 Geo-Fencing / Geo Smart URL (`create_campaign` with `qrType=murl`, `qrCategory=geo` **only**):
 
 - `qrUrl` is the default/fallback destination
 - `murlData` must include exactly one `{ "default": true, "URL": "..." }` (usually the same as `qrUrl`)
-- Each fence rule needs `location: { type: "Point", coordinates: [longitude, latitude] }` (GeoJSON order: lng first), `radius` (>0; use the km number the user gives, e.g. 10 km → `radius: 10`), and `URL`
+- Each fence rule needs `location: { type: "Point", coordinates: [longitude, latitude] }` (GeoJSON order: lng first), `radius` (>0; use the km number the user gives, e.g. 10 km -> `radius: 10`), and `URL`
 - Example payload:
 
 ```json
@@ -85,26 +85,26 @@ Geo-Fencing / Geo Smart URL (`create_campaign` with `qrType=murl`, `qrCategory=g
 
 Use type-specific update tools first (ask user, then `confirmed=true`):
 
-- `update_dynamic_url` — **required** to change a simple URL QR destination (`qrId`, `destinationUrl`). Never use `edit_campaign` / `payload.qrUrl` for this.
-- `update_vcard` — **required** for structured vCard contact updates; server builds `qrUrl` (do **not** stringify). Never use `edit_campaign` for normal vCard field updates.
-- `update_murl_rule` — Smart URL (`murl`) **rules only**. Confirm first, then `confirmed=true`. Use it to:
+- `update_dynamic_url` - **required** to change a simple URL QR destination (`qrId`, `destinationUrl`). Never use `edit_campaign` / `payload.qrUrl` for this.
+- `update_vcard` - **required** for structured vCard contact updates; server builds `qrUrl` (do **not** stringify). Never use `edit_campaign` for normal vCard field updates.
+- `update_murl_rule` - Smart URL (`murl`) **rules only**. Confirm first, then `confirmed=true`. Use it to:
   1. Change one rule destination `URL`
   2. Rename a location rule country (`matchCountry`=old, `country`=new, `URL`=current or new)
   - Works for `location`, `scan`, `language`, `timezone`, and `geo`
   - Keys: `country` or `matchCountry`+`country` (location), `scan`, `lang`, `timezone` (+ optional `startTime`/`endTime`), `lat`/`lng`/`radius` (geo)
   - Example URL change: `country=US`, `URL=https://...`
   - Example country rename: `matchCountry=SG`, `country=LK`, `URL=http://www.facebook.com`
-  - Do **not** use it for campaign rename, design, expiry, archive, adding/deleting rules, or changing scan/lang/timezone keys themselves — those use `edit_campaign` or other tools
+  - Do **not** use it for campaign rename, design, expiry, archive, adding/deleting rules, or changing scan/lang/timezone keys themselves. Those use `edit_campaign` or other tools
   - Call `get_qr_image` first when you need to inspect existing `murlData`
 
 Use `edit_campaign` only for advanced/raw payloads (`qrId` + `payload`):
 
 - Confirm first, then `confirmed=true`
 - Campaign-level fields: name, expiry, lock, description, design
-- Do **not** use it to change a simple URL QR destination — use `update_dynamic_url`
-- Do **not** use it for normal vCard field updates — use `update_vcard`
-- Do **not** use it to change one Smart URL rule destination URL or rename a location rule country — use `update_murl_rule`
-- Smart URL advanced edits (add/remove rules, change scan/lang/timezone keys): include `qrType=murl`, `qrCategory`, and `murlData` with rule ids from `get_qr_image` — do not invent backend-only fields
+- Do **not** use it to change a simple URL QR destination. Use `update_dynamic_url`
+- Do **not** use it for normal vCard field updates. Use `update_vcard`
+- Do **not** use it to change one Smart URL rule destination URL or rename a location rule country. Use `update_murl_rule`
+- Smart URL advanced edits (add/remove rules, change scan/lang/timezone keys): include `qrType=murl`, `qrCategory`, and `murlData` with rule ids from `get_qr_image`. Do not invent backend-only fields
 - vCard via this tool only when advanced: `payload.qrUrl` must be a **JSON string**
 
 Also:
