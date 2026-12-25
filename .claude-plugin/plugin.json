@@ -1,11 +1,19 @@
 {
   "name": "qrtiger",
   "displayName": "QR Tiger",
-  "version": "1.0.0",
-  "description": "List, create, and manage QR codes, folders, and scan stats for a connected Professional or Enterprise QR Tiger account.",
+  "version": "1.0.1",
+  "description": "List, create, publish, edit, and delete QR codes, folders, and scan stats in a connected QR Tiger account. Tools can change destinations, team access, and ownership. No tool takes payment.",
   "author": {
     "name": "QR TIGER",
+    "email": "it@qrtiger.com",
     "url": "https://www.qrcode-tiger.com"
   },
-  "license": "MIT"
+  "homepage": "https://www.qrcode-tiger.com/mcp-server",
+  "repository": "https://github.com/QRTIGER-PTE-LTD/qrtiger-claude-plugin-b57ef9c0",
+  "documentationUrl": "https://www.qrcode-tiger.com/mcp-server",
+  "supportUrl": "https://www.qrcode-tiger.com/faq",
+  "privacyPolicyUrl": "https://www.qrcode-tiger.com/privacy-policy",
+  "termsOfServiceUrl": "https://www.qrcode-tiger.com/terms-and-conditions",
+  "license": "MIT",
+  "keywords": ["qr", "qr-code", "analytics", "marketing"]
 }
